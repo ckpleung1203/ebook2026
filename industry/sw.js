@@ -1,6 +1,6 @@
 /* 香港行業深度分析 2026 — offline cache for the reader app.
    Bump CACHE when publishing a new edition so clients pick up new pages. */
-const CACHE = 'industry-book-v7';
+const CACHE = 'industry-book-v8';
 const CORE = [
   './', './index.html', './cover.jpg', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon-180.png'
