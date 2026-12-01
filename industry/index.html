@@ -2,33 +2,47 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=3,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=4,viewport-fit=cover">
 <meta name="theme-color" content="#0b0d14">
 <title>香港行業深度分析 2026</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="行業分析">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:#0b0d14;color:#e9e3d6;
   font-family:"Noto Serif CJK TC","Songti TC",serif}
 #app{position:fixed;inset:0;display:flex;flex-direction:column}
 /* top bar */
-#top{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:10px 12px;
+#top{flex:0 0 auto;display:flex;align-items:center;gap:7px;
+  padding:calc(9px + env(safe-area-inset-top)) calc(11px + env(safe-area-inset-right)) 9px calc(11px + env(safe-area-inset-left));
   background:linear-gradient(180deg,#12141d,#0d0f16);border-bottom:.5px solid #2a2b36}
-#bt{font-size:12px;letter-spacing:.6px;color:#c9a86a;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bt{font-size:12px;letter-spacing:.6px;color:#c9a86a;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:470px){#bt small{display:none}}
 #bt small{color:#8b8578;letter-spacing:0;font-size:11px}
 .btn{background:#1a1d28;border:.5px solid #333646;color:#d9d2c3;border-radius:8px;
   padding:7px 10px;font-size:12px;font-family:inherit;cursor:pointer;white-space:nowrap}
 .btn:active{background:#242838}
 .btn.gold{border-color:#6d5326;color:#e2c489}
 /* stage */
-#stage{flex:1 1 auto;position:relative;display:flex;align-items:center;justify-content:center;
-  overflow:hidden;padding:6px}
-#page{max-width:100%;max-height:100%;object-fit:contain;display:block;
-  box-shadow:0 8px 28px rgba(0,0,0,.6);border-radius:2px;transition:opacity .12s}
+#stage{flex:1 1 auto;position:relative;overflow:auto;-webkit-overflow-scrolling:touch;
+  padding:6px;text-align:center;overscroll-behavior:contain}
+#page{display:inline-block;vertical-align:top;box-shadow:0 8px 28px rgba(0,0,0,.6);
+  border-radius:2px;transition:opacity .12s}
+/* 貼欄寬（預設）：頁面撐滿閱讀欄，過長就向下捲 */
+body.fitw #page{width:100%;max-width:840px;height:auto}
+/* 貼頁高：整頁一次看完 */
+body.fitp #page{width:auto;max-width:100%;max-height:calc(100vh - 118px - env(safe-area-inset-top))}
 #page.load{opacity:.35}
 .flash{animation:fl .55s ease}
 @keyframes fl{0%{box-shadow:0 0 0 3px #b08d4f}100%{box-shadow:0 8px 28px rgba(0,0,0,.6)}}
 /* bottom bar */
-#bot{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:9px 12px 14px;
+#bot{flex:0 0 auto;display:flex;align-items:center;gap:8px;
+  padding:9px calc(11px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(11px + env(safe-area-inset-left));
   background:linear-gradient(0deg,#12141d,#0d0f16);border-top:.5px solid #2a2b36}
 #slider{flex:1;accent-color:#b08d4f;height:18px}
 #pgn{width:46px;text-align:center;background:#1a1d28;border:.5px solid #333646;color:#e9e3d6;
@@ -65,12 +79,19 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b0d14;color:#e9e3d6;
 .hit mark{background:#5a4318;color:#ffdf9e;padding:0 1px;border-radius:2px}
 .empty{color:#6f6a5f;font-size:12.5px;padding:14px 4px;line-height:1.7}
 @media(min-width:760px){#srcPanel{left:auto;right:16px;width:520px}}
+.inst{margin-top:18px;padding:12px 12px 10px;border:.5px solid #2f3241;border-radius:10px;background:#0e1019}
+.inst b{display:block;font-size:12px;color:#c9a86a;letter-spacing:1.4px;margin-bottom:7px}
+.inst p{margin:0;font-size:11.5px;line-height:1.85;color:#9a938b}
+.inst p em{font-style:normal;color:#d9d2c3}
+#btnInstall{display:none;width:100%;margin-top:10px}
+#btnInstall.on{display:block}
 </style>
 </head>
 <body>
 <div id="app">
   <div id="top">
     <div id="bt">香港行業深度分析 2026 <small>· 梁卓堅 編著</small></div>
+    <button class="btn" id="btnFit" title="切換貼欄寬／貼頁高">貼寬</button>
     <button class="btn" id="btnToc">目錄</button>
     <button class="btn gold" id="btnSearch">搜尋</button>
   </div>
@@ -91,6 +112,14 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b0d14;color:#e9e3d6;
     <div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap">
       <a class="btn" id="lnkPdf" target="_blank" rel="noopener">開 PDF</a>
       <a class="btn" id="lnkDl" target="_blank" rel="noopener">下載 PDF</a>
+      <button class="btn" id="btnFit2">切換貼寬／貼頁</button>
+    </div>
+    <div class="inst">
+      <b>加到手機主畫面</b>
+      <p><em>iPhone／iPad</em>：Safari 底部「分享」→ 加入主畫面<br>
+         <em>Android</em>：Chrome 右上 ⋮ → 安裝應用程式／加到主畫面<br>
+         <em>電腦</em>：Chrome 網址欄右側的安裝圖示</p>
+      <button class="btn gold" id="btnInstall">立即安裝</button>
     </div>
   </div>
 </div>
@@ -126,6 +155,7 @@ function go(n, flash){
   slider.value = n; pgn.value = n;
   if(flash){ img.classList.remove('flash'); void img.offsetWidth; img.classList.add('flash'); }
   [n-1, n+1].forEach(k => { if(k>=1 && k<=N){ const p=new Image(); p.src=src(k); } });
+  const st = document.getElementById('stage'); if(st) st.scrollTop = 0;
   history.replaceState(null,'','#'+n);
 }
 document.getElementById('btnPrev').onclick = () => go(cur-1);
@@ -224,6 +254,43 @@ q.addEventListener('keydown', e => {
     if(first) first.click();
   }
 });
+
+// ---- 貼欄寬 / 貼頁高 ----
+const btnFit = document.getElementById('btnFit');
+const btnFit2 = document.getElementById('btnFit2');
+const stageEl = document.getElementById('stage');
+let fitMode = 'fitw';
+try { fitMode = localStorage.getItem('ind_fit') || 'fitw'; } catch(e) {}
+function applyFit(m){
+  fitMode = (m === 'fitp') ? 'fitp' : 'fitw';
+  document.body.classList.toggle('fitw', fitMode === 'fitw');
+  document.body.classList.toggle('fitp', fitMode === 'fitp');
+  btnFit.textContent = (fitMode === 'fitw') ? '貼寬' : '貼頁';
+  try { localStorage.setItem('ind_fit', fitMode); } catch(e) {}
+  stageEl.scrollTop = 0;
+}
+function toggleFit(){ applyFit(fitMode === 'fitw' ? 'fitp' : 'fitw'); }
+btnFit.onclick = toggleFit;
+btnFit2.onclick = toggleFit;
+applyFit(fitMode);
+
+// ---- 加到主畫面 ----
+let installEvt = null;
+const btnInstall = document.getElementById('btnInstall');
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault(); installEvt = e; btnInstall.classList.add('on');
+});
+btnInstall.onclick = async () => {
+  if(!installEvt){ openToc(); return; }
+  installEvt.prompt();
+  try { await installEvt.userChoice; } catch(e) {}
+  installEvt = null; btnInstall.classList.remove('on');
+};
+window.addEventListener('appinstalled', () => { btnInstall.classList.remove('on'); });
+
+if('serviceWorker' in navigator && location.protocol === 'https:'){
+  window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); });
+}
 
 // ---- boot ----
 const h = parseInt((location.hash||'').replace('#',''), 10);
