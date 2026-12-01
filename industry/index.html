@@ -10,7 +10,7 @@ html, body { height:100%; }
 body { background:#16151d; overflow:hidden; font-family:"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif; }
 #stage { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; flex-direction:column; }
 #loading { color:#8d8798; font-size:14px; letter-spacing:2px; }
-#book { position:relative; width:min(100vw,480px); flex-shrink:0; }
+#book { position:relative; width:min(100vw,900px); flex-shrink:0; }
 .pgsheet { position:absolute; inset:0; display:none; }
 .pgsheet.active { display:block; }
 .pgsheet.leaving { display:block; pointer-events:none; }
@@ -87,6 +87,21 @@ mark.sr-hit { background:#b9994f; color:#1b1a22; border-radius:3px; padding:0 1p
 <meta name="apple-mobile-webapp-title" content="行業分析">
 <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
 <link rel="apple-touch-icon" href="./icons/icon-192.png">
+<script>
+/* Desktop-mode / in-app browsers ignore <meta viewport> and give a 980px
+   layout viewport, which shrinks the whole book into a narrow column.
+   Re-assert a mobile viewport when the screen is clearly a phone. */
+(function () {
+  try {
+    var m = document.querySelector('meta[name="viewport"]');
+    if (!m) return;
+    if (window.innerWidth > 560 && screen.width && screen.width < 560) {
+      m.setAttribute('content', 'width=device-width, initial-scale=1.0, maximum-scale=5.0');
+      window.setTimeout(function () { window.dispatchEvent(new Event('resize')); }, 60);
+    }
+  } catch (e) {}
+})();
+</script>
 </head>
 <body>
 <div id="stage"></div>
@@ -169,11 +184,11 @@ function getStableViewportHeight() {
 
 async function build(keepCur) {
   const stage = document.getElementById('stage');
-  const bw = Math.min(window.innerWidth, 480);
+  const bw = Math.min(window.innerWidth, 900);
   const vh = getStableViewportHeight();
 
   // uniform font scale: ONE variable, everything derives from it
-  const fs = Math.round(Math.min(18, Math.max(14.5, bw * 0.0425)));
+  const fs = Math.round(Math.min(34, Math.max(14.5, bw * 0.0425)));
   document.documentElement.style.setProperty('--fs', fs + 'px');
 
   // measure hud first so #book is never flex-shrunk by it (v5 bug)
