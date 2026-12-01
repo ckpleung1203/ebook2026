@@ -23,8 +23,8 @@ body { background:#16151d; overflow:hidden; font-family:"PingFang TC","Microsoft
 @keyframes outL { from { transform:none; opacity:1; } to { transform:translateX(-6%); opacity:0; } }
 @keyframes outR { from { transform:none; opacity:1; } to { transform:translateX(6%); opacity:0; } }
 .page { width:100%; height:100%; background:#faf6ee; overflow:hidden; display:flex; flex-direction:column; box-shadow:0 0 22px rgba(0,0,0,.45); }
-.coverp { background:#0d0f18; }
-.coverimg { width:100%; height:100%; object-fit:cover; display:block; }
+.coverp { background:#0a1424; }
+.coverimg { width:100%; height:100%; object-fit:contain; display:block; }
 .pg-header { flex:none; padding:14px 10px 12px; display:flex; align-items:center; justify-content:center; font-size:calc(var(--fs)*.6); letter-spacing:2px; color:#b8ad96; border-bottom:1px solid #e4dccb; margin:0 20px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .pg-body { flex:1; min-height:0; overflow:hidden; padding:16px 22px 4px; }
 .pg-footer { flex:none; padding:9px 0 14px; display:flex; align-items:center; justify-content:center; font-size:calc(var(--fs)*.66); color:#a4987f; }
@@ -140,29 +140,90 @@ function fitsAll(probeBody, capH, arr) {
   probeBody.innerHTML = arr.join('');
   return probeBody.scrollHeight <= capH;
 }
-function paginate(probeBody, capH, blocksHtml) {
-  // Few reflows: binary-search how many blocks fit on each page (O(log n) layouts per page
-  // instead of one forced reflow per block).
-  const pages = [];
-  let i = 0;
-  const n = blocksHtml.length;
-  while (i < n) {
-    let lo = 1, hi = n - i;            // at least one block per page (avoids infinite loop)
-    // gallop upward first: pages hold ~5-15 blocks, so this ends fast
-    let step = 4;
-    while (lo < hi) {
-      const probe = Math.min(hi, lo + step);
-      if (fitsAll(probeBody, capH, blocksHtml.slice(i, i + probe))) { lo = probe; step *= 2; if (probe === hi) break; }
-      else { hi = probe - 1; break; }
+function isHeadingHtml(h){
+  return /^<h[23][ >]/.test(h) || /class="ch-head"/.test(h);
+}
+
+/* Split a <p> so the page can be filled to the last line instead of leaving
+   half a page blank when the next paragraph is a few lines too tall.
+   Returns [headHtml, tailHtml] or null when the block is not splittable. */
+function splitParagraph(probeBody, capH, html, prefix){
+  if (!/^<p[ >]/.test(html)) return null;
+  probeBody.innerHTML = (prefix || []).join('') + html;
+  if (probeBody.scrollHeight <= capH) return null;
+  const p = probeBody.lastElementChild;
+  if (!p || p.tagName !== 'P') return null;
+  const texts = [];
+  const walker = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+  let n; while ((n = walker.nextNode())) if (n.nodeValue.length) texts.push(n);
+  if (!texts.length) return null;
+  const total = texts.reduce((a, t) => a + t.nodeValue.length, 0);
+  if (total < 40) return null;
+  const baseTop = probeBody.getBoundingClientRect().top;
+  const range = document.createRange();
+  const yAt = function (k) {
+    let acc = 0;
+    for (const t of texts) {
+      const len = t.nodeValue.length;
+      if (k <= acc + len) {
+        const off = Math.max(0, Math.min(len - 1, k - acc));
+        range.setStart(t, off); range.setEnd(t, Math.min(len, off + 1));
+        const rect = range.getClientRects()[0];
+        return rect ? rect.bottom - baseTop : null;
+      }
+      acc += len;
     }
-    // binary search between lo (fits) and hi (may not fit)
-    while (lo < hi) {
-      const mid = Math.ceil((lo + hi) / 2);
-      if (fitsAll(probeBody, capH, blocksHtml.slice(i, i + mid))) lo = mid; else hi = mid - 1;
-    }
-    pages.push(blocksHtml.slice(i, i + lo));
-    i += lo;
+    return null;
+  };
+  let lo = 1, hi = total, best = 0;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const y = yAt(mid);
+    if (y == null) break;
+    if (y <= capH) { best = mid; lo = mid + 1; } else hi = mid - 1;
   }
+  if (best < 20) return null;                       // not worth a 1-line orphan
+  let acc = 0, target = null, off = 0;
+  for (const t of texts) {
+    const len = t.nodeValue.length;
+    if (best <= acc + len) { target = t; off = best - acc; break; }
+    acc += len;
+  }
+  if (!target) return null;
+  range.setStart(target, off);
+  range.setEnd(p, p.childNodes.length);
+  const frag = range.extractContents();
+  const headHtml = p.outerHTML;
+  const holder = document.createElement('p');
+  holder.appendChild(frag);
+  probeBody.innerHTML = '';
+  if (!holder.textContent.trim()) return null;
+  return [headHtml, '<p>' + holder.innerHTML + '</p>'];
+}
+
+function paginate(probeBody, capH, blocksHtml) {
+  // Fill each page to the last possible line: blocks go on while they fit,
+  // a paragraph that overflows is split, and a heading is never orphaned at
+  // the bottom of a page.
+  const pages = [];
+  let cur = [];
+  const queue = blocksHtml.slice();
+  while (queue.length) {
+    const blk = queue[0];
+    probeBody.innerHTML = cur.concat([blk]).join('');
+    if (probeBody.scrollHeight <= capH) { cur.push(blk); queue.shift(); continue; }
+    if (cur.length) {
+      const parts = splitParagraph(probeBody, capH, blk, cur);
+      if (parts) { cur.push(parts[0]); queue[0] = parts[1]; pages.push(cur); cur = []; continue; }
+      if (isHeadingHtml(cur[cur.length - 1]) && cur.length > 1) queue.unshift(cur.pop());
+      pages.push(cur); cur = [];
+      continue;
+    }
+    const solo = splitParagraph(probeBody, capH, blk, []);
+    if (solo) { cur.push(solo[0]); queue[0] = solo[1]; pages.push(cur); cur = []; continue; }
+    cur.push(blk); queue.shift(); pages.push(cur); cur = [];
+  }
+  if (cur.length) pages.push(cur);
   probeBody.innerHTML = '';
   return pages;
 }
