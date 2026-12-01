@@ -1,6 +1,6 @@
 /* 香港行業深度分析 2026 — offline cache for the reader app.
    Bump CACHE when publishing a new edition so clients pick up new pages. */
-const CACHE = 'industry-book-v14';
+const CACHE = 'industry-book-v16';
 const CORE = [
   './', './index.html', './cover.jpg', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon-180.png'
@@ -28,7 +28,7 @@ self.addEventListener('fetch', e => {
   if (isDoc) {
     // network-first so a new edition shows up immediately
     e.respondWith(
-      fetch(req).then(res => {
+      fetch(req, { cache: 'no-store' }).then(res => {
         const copy = res.clone();
         caches.open(CACHE).then(c => c.put(req, copy));
         return res;
@@ -38,7 +38,7 @@ self.addEventListener('fetch', e => {
   }
   // pages/icons: cache-first
   e.respondWith(
-    caches.match(req).then(r => r || fetch(req).then(res => {
+    caches.match(req).then(r => r || fetch(req, { cache: 'no-store' }).then(res => {
       const copy = res.clone();
       caches.open(CACHE).then(c => c.put(req, copy));
       return res;
