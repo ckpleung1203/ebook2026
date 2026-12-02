@@ -23,8 +23,9 @@ body { background:#16151d; overflow:hidden; font-family:"PingFang TC","Microsoft
 @keyframes outL { from { transform:none; opacity:1; } to { transform:translateX(-6%); opacity:0; } }
 @keyframes outR { from { transform:none; opacity:1; } to { transform:translateX(6%); opacity:0; } }
 .page { width:100%; height:100%; background:#faf6ee; overflow:hidden; display:flex; flex-direction:column; box-shadow:0 0 22px rgba(0,0,0,.45); }
-.coverp { background:#0d0f18; }
-.coverimg { width:100%; height:100%; object-fit:cover; display:block; }
+.coverp { background:#12002b; position:relative; overflow:hidden; }
+.coverp::before { content:""; position:absolute; inset:-8%; background:var(--cover) center/cover no-repeat; filter:blur(24px) brightness(.45) saturate(1.15); }
+.coverimg { position:relative; z-index:1; width:100%; height:100%; object-fit:contain; display:block; }
 .pg-header { flex:none; padding:14px 10px 12px; display:flex; align-items:center; justify-content:center; font-size:calc(var(--fs)*.6); letter-spacing:2px; color:#b8ad96; border-bottom:1px solid #e4dccb; margin:0 20px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .pg-body { flex:1; min-height:0; overflow:hidden; padding:16px 22px 4px; }
 .pg-footer { flex:none; padding:9px 0 14px; display:flex; align-items:center; justify-content:center; font-size:calc(var(--fs)*.66); color:#a4987f; }
@@ -115,7 +116,7 @@ function buildToc(entries) {
 }
 
 function chrome(i, inner, chapterLabel) {
-  if (inner.indexOf('coverimg') !== -1) return `<div class="page coverp">${inner}</div>`;
+  if (inner.indexOf('coverimg') !== -1) return `<div class="page coverp" style="--cover:url('${DATA.cover}')">${inner}</div>`;
   if (inner.indexOf('titlepage') !== -1) return `<div class="page plain">${inner}</div>`;
   const headTxt = chapterLabel || '全球賺錢趨勢 2026';
   return `<div class="page"><div class="pg-header">${headTxt}</div><div class="pg-body">${inner}</div><div class="pg-footer">${i+1}</div></div>`;
