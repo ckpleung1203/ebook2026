@@ -158,7 +158,7 @@ function buildToc(entries) {
   for (let i = 0; i < entries.length; i += perSheet) {
     let rows = '';
     entries.slice(i, i + perSheet).forEach(e => {
-      rows += `<div class="toc-row" data-page="${e.page}"><span class="toc-lab">${escapeHtml(e.lab)}</span><span class="toc-name">${escapeHtml(e.name)}</span><span class="toc-dots"></span><span class="toc-pn">${e.page}</span></div>`;
+      rows += `<div class="toc-row" data-page="${e.page}"><span class="toc-lab">${escapeHtml(e.lab)}</span><span class="toc-name">${escapeHtml(e.name)}</span><span class="toc-dots"></span><span class="toc-pn">${e.page}</span>${e.sub ? '<span class="toc-sub">' + escapeHtml(e.sub) + '</span>' : ''}</div>`;
     });
     const head = i === 0 ? '目　錄' : '目　錄（續）';
     sheets.push(`<div class="toc"><div class="toc-h">${head}</div><div class="toc-rows">${rows}</div></div>`);
