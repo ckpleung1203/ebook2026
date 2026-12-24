@@ -190,8 +190,8 @@ function paginate(probeBody, capH, blocksHtml) {
     i += lo;
     if (i < n && /^<img /.test(blocksHtml[i])) {
       probeBody.innerHTML = '<div style="display:flow-root">' + pages[pages.length - 1].join('') + '</div>';
-      const left = capH - probeBody.firstElementChild.getBoundingClientRect().height - 14;
-      if (left >= 110) {
+      const left = capH - probeBody.firstElementChild.getBoundingClientRect().height - 26;
+      if (left >= 120) {
         const tag = blocksHtml[i].replace('<img ', '<img style="height:' + Math.floor(left) + 'px;max-height:' + Math.floor(left) + 'px" ');
         pages[pages.length - 1].push(tag);
         i++;
