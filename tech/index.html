@@ -176,7 +176,7 @@ function trySplitP(probeBody, capH, pageBlocks, blockHtml) {
   if (fits(txt.length)) return null;
   let lo = 0, hi = txt.length;
   while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); if (fits(mid)) lo = mid; else hi = mid - 1; }
-  const isW = function(c){ return /[A-Za-z0-9]/.test(c); };
+  const isW = function(c){ return /[A-Za-z0-9._%/-]/.test(c); };
   const fix = function(k){ while (k > 0 && k < txt.length && isW(txt[k-1]) && isW(txt[k])) k--; return k; };
   let k = fix(lo);
   if (txt.length - k < 24) k = fix(Math.max(0, txt.length - 24));
