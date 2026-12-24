@@ -1,7 +1,7 @@
 {
   "name": "戰略科技日誌 2026",
   "short_name": "戰略科技日誌",
-  "description": "每日一篇戰略科技日記：AI 發展、芯片、算力、光通信、PCB、太空科技、機器人、量子、網絡安全、能源與電力。",
+  "description": "每日一篇戰略科技日記：AI 發展、芯片、算力、光通信、PCB、太空科技、機器人、腦機、量子、網絡安全、能源與電力。",
   "lang": "zh-Hant",
   "dir": "ltr",
   "start_url": "./index.html",
