@@ -108,6 +108,12 @@ mark.sr-hit { background:#b9994f; color:#1b1a22; border-radius:3px; padding:0 1p
 .takeaways ul{margin:0 0 0 18px;padding:0}
 .takeaways li{margin-bottom:6px}
 .takeaways b{color:#92400e}
+/* --- cover must never be cropped on phones --- */
+.coverp{background:#070d18;position:relative;overflow:hidden}
+.coverp::before{content:"";position:absolute;inset:-24px;background:url("__COVERURL__") center/cover no-repeat;filter:blur(26px) brightness(.42);transform:scale(1.15)}
+.coverp .coverimg{position:relative;z-index:1;width:100%;height:100%;object-fit:contain;display:block}
+#stage{top:0;inset:auto 0 auto 0;height:100dvh;max-height:100dvh;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+
 </style>
 </head>
 <body>
@@ -537,5 +543,22 @@ ready();
   });
 })();
 </script>
-</body>
+<script>
+(function(){
+  var lastH = 0, t = null;
+  function sync(){
+    var vv = window.visualViewport;
+    var h = Math.round((vv && vv.height) || window.innerHeight);
+    var top = Math.round((vv && vv.offsetTop) || 0);
+    var st = document.getElementById('stage');
+    if (st) { st.style.height = h + 'px'; st.style.top = top + 'px'; }
+    if (lastH && Math.abs(h - lastH) > 40) { clearTimeout(t); t = setTimeout(function(){ window.dispatchEvent(new Event('resize')); }, 220); }
+    lastH = h;
+  }
+  sync();
+  if (window.visualViewport) { window.visualViewport.addEventListener('resize', sync); window.visualViewport.addEventListener('scroll', sync); }
+  window.addEventListener('resize', sync);
+  window.addEventListener('orientationchange', function(){ setTimeout(sync, 350); });
+})();
+</script></body>
 </html>
