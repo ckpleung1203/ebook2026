@@ -118,6 +118,8 @@ mark.sr-hit { background:#b9994f; color:#1b1a22; border-radius:3px; padding:0 1p
 .pg-body p.cont{margin-bottom:0}
 .pg-body p.tk{background:#fdf6ec;border-left:3px solid #b45309;padding:6px 10px;margin:0 0 6px;font-size:.94em;line-height:1.65}
 .tk b{color:#92400e}
+.pg-body ul li.contd::before{content:none}
+.pg-body li.contd{padding-left:22px}
 .pg-body p.tk.cont2{border-left-color:#d9b98c;margin-top:0}
 
 /* --- 目錄：每篇一個整齊區塊（金標＋頁碼 / 日期 / 一句標題），由頂排落 --- */
@@ -217,78 +219,155 @@ function fixOrphanHeadings(pages) {
   }
   return pages;
 }
-const MIN_IMG = 70;
-function _isH(b){ return /^\s*<h[23][ >]/.test(b); }
-function _isImg(b){ return /^\s*<img /.test(b); }
-function _isCap(b){ return /^\s*<div class="caption"/.test(b); }
-function _isLead(b){ return /^\s*<div class="lead-title"/.test(b) || /^\s*<div class="dek"/.test(b); }
-function _isSrc(b){ return /^\s*<p class="src"/.test(b); }
-function _stripH(b){ return b.replace(/ style="height:[^"]*"/, ''); }
-function _height(pb, arr){ pb.innerHTML = '<div style="display:flow-root">' + arr.join('') + '</div>'; return pb.firstElementChild.getBoundingClientRect().height; }
-function _fits(pb, capH, arr){ return _height(pb, arr) <= capH; }
-// split a <ul> that has several <li> into [fitting part, rest]
-function _splitUl(pb, capH, cur, b){
-  const m = /^<ul>([\s\S]*)<\/ul>$/.exec(b); if (!m) return null;
-  const items = m[1].match(/<li>[\s\S]*?<\/li>/g); if (!items || items.length < 2) return null;
-  let k = 0; while (k < items.length && _fits(pb, capH, cur.concat(['<ul>' + items.slice(0, k+1).join('') + '</ul>']))) k++;
-  if (k === 0 || k >= items.length) return null;
-  return ['<ul>' + items.slice(0,k).join('') + '</ul>', '<ul>' + items.slice(k).join('') + '</ul>'];
+const _AR = {};
+async function _loadRatios(blocks){
+  const srcs = [];
+  blocks.forEach(b => { const re = /<img [^>]*src="([^"]+)"/g; let m; while ((m = re.exec(b))) if (!_AR[m[1]]) srcs.push(m[1]); });
+  await Promise.all(srcs.map(s => new Promise(r => { const im = new Image(); im.onload = () => { _AR[s] = im.naturalWidth / im.naturalHeight; r(); }; im.onerror = () => { _AR[s] = 1.78; r(); }; im.src = s; })));
 }
-function paginate(probeBody, capH, blocksHtml) {
-  const pages = [];
-  const q = blocksHtml.slice();
-  let cur = [];
-  let guard = 0;
-  const closePage = function(){
-    // trailing heading / photo / caption / lead title / source-line must travel with their content
-    while (cur.length > 1) {
-      const last = cur[cur.length - 1];
-      if (_isH(last) || _isCap(last) || _isLead(last) || _isImg(last)) { q.unshift(_stripH(cur.pop())); continue; }
-      break;
-    }
-    if (cur.length) pages.push(cur);
-    cur = [];
+async function paginate(probeBody, capH, blocksHtml) {
+  await _loadRatios(blocksHtml);
+  const cs = getComputedStyle(probeBody);
+  const avail = probeBody.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 1;
+  const contentW = probeBody.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const MINI = 100, HEADC = 36, TAILC = 34;
+  // flatten blocks into top-level elements; the tall chain diagram becomes its individual boxes
+  let q = [];
+  blocksHtml.forEach(b => {
+    const t = document.createElement('template'); t.innerHTML = b;
+    Array.from(t.content.children).forEach(e => {
+      if (e.tagName === 'DIV' && !e.className && e.children.length > 5 && Array.from(e.children).every(c => c.tagName === 'DIV')) q.push(...Array.from(e.children));
+      else q.push(e);
+    });
+  });
+  const has = (e, c) => e.classList.contains(c);
+  const isImg = e => e.tagName === 'IMG';
+  const isCap = e => has(e, 'caption');
+  const isSrc = e => has(e, 'src') || has(e, 'vidmeta');
+  const isGlue = e => /^H[1-6]$/.test(e.tagName) || isImg(e) || isCap(e) || has(e, 'lead-title') || has(e, 'dek') || has(e, 'ch-head') || /^\s*▼/.test(e.textContent);
+  const canSplit = e => !isGlue(e) && !isSrc(e) && /^(P|UL|OL)$/.test(e.tagName);
+  const H = arr => {
+    if (!arr.length) return 0;
+    probeBody.innerHTML = '<div style="display:flow-root">' + arr.map(e => e.outerHTML.replace(/ src="data:[^"]*"/, '')).join('') + '</div>';
+    const w = probeBody.firstElementChild;
+    return w.lastElementChild.getBoundingClientRect().bottom - w.getBoundingClientRect().top;
   };
-  while (q.length && guard++ < 30000) {
-    const b = q[0];
-    if (_fits(probeBody, capH, cur.concat([b]))) { cur.push(q.shift()); continue; }
-    if (!cur.length) { cur.push(q.shift()); closePage(); continue; }   // oversized single block
-    // sticky group: [h2]? [img] [h3] [p-start] -> shrink the photo so heading + 2 lines of story fit here
-    {
-      let g = 0; const head = [];
-      while (q[g] && (_isH(q[g]) || _isLead(q[g]) || _isCap(q[g])) && !_isImg(q[g]) && g < 3) { head.push(q[g]); g++; }
-      if (q[g] && _isImg(q[g])) {
-        const imgIdx = g; const after = [];
-        let t = g + 1;
-        while (q[t] && (_isH(q[t]) || _isCap(q[t]))) { after.push(q[t]); t++; }
-        if (q[t] && /^<p/.test(q[t])) after.push('<p>' + '字'.repeat(46) + '</p>');
-        const used = _height(probeBody, cur.concat(head, after));
-        const left = Math.floor(capH - used - 26);
-        if (left >= MIN_IMG && after.length) {
-          const hh = Math.min(left, 170);
-          const tag = _stripH(q[imgIdx]).replace('<img ', '<img style="height:' + hh + 'px;max-height:' + hh + 'px" ');
-          for (let x = 0; x < imgIdx; x++) cur.push(q.shift());
-          q.shift(); cur.push(tag);
-          while (q.length && (_isH(q[0]) || _isCap(q[0]))) cur.push(q.shift());
-          continue;
-        }
+  const imgH = e => e.style.height ? parseFloat(e.style.height) : (has(e, 'heroimg') ? 190 : has(e, 'rvimg') ? 110 : 150);
+  const setH = (e, h) => { const c = e.cloneNode(false); c.style.height = Math.floor(h) + 'px'; return c; };
+  const cut = (el, k, tail) => {
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n, acc = 0, node = null, off = 0;
+    while ((n = w.nextNode())) { if (acc + n.length >= k) { node = n; off = k - acc; break; } acc += n.length; }
+    const r = document.createRange(); r.selectNodeContents(el);
+    if (tail) r.setStart(node, off); else r.setEnd(node, off);
+    const out = el.cloneNode(false); out.appendChild(r.cloneContents());
+    Array.from(out.querySelectorAll('*')).reverse().forEach(x => { if (x.tagName !== 'BR' && !x.textContent) x.remove(); });
+    if (tail) {
+      out.classList.add('contd');
+      if (out.tagName === 'UL' && out.querySelector('li') && off > 0 && off < node.length) out.querySelector('li').classList.add('contd');
+    }
+    return out;
+  };
+  const snap = (t, k) => {
+    const W = /[A-Za-z0-9._%\/,-]/, NS = /[，。、；：！？）」』》〉】%·・—”’)\s]/, NE = /[（「『《〈【“‘(]/;
+    while (k > 0 && k < t.length && ((W.test(t[k-1]) && W.test(t[k])) || NS.test(t[k]) || NE.test(t[k-1]))) k--;
+    return k;
+  };
+  // split a tall card (header + rows) between rows; continuation card repeats the header
+  const cardParts = el => {
+    if (el.tagName !== 'DIV' || el.className) return null;
+    const kids = Array.from(el.children);
+    if (kids.length !== 2 || kids[0].tagName !== 'DIV' || kids[1].tagName !== 'DIV') return null;
+    const rows = Array.from(kids[1].children).filter(x => x.tagName === 'DIV');
+    if (rows.length < 3) return null;
+    return { head: kids[0], bodyEl: kids[1], rows };
+  };
+  const mkCard = (el, parts, rows, cont) => {
+    const c = el.cloneNode(false), h = parts.head.cloneNode(true), b = parts.bodyEl.cloneNode(false);
+    if (cont) {
+      // continuation card: keep only the technology name + （續）, drop the sub-title so nothing repeats
+      Array.from(h.querySelectorAll('div,span')).forEach(x => { if (x !== h && x.style && parseFloat(x.style.fontSize) < 0.9 && x.textContent.length > 4) x.remove(); });
+      Array.from(h.children).forEach(x => { if (x.tagName === 'SPAN' && x.style.marginLeft) x.remove(); });
+      const lab = document.createElement('span'); lab.className = 'cardcont'; lab.textContent = '（續）'; lab.style.cssText = 'font-weight:400;color:#8a7a5e;font-size:.8em;margin-left:6px';
+      h.appendChild(lab);
+    }
+    rows.forEach(r => b.appendChild(r.cloneNode(true)));
+    c.appendChild(h); c.appendChild(b); return c;
+  };
+  const splitCard = (pre, el) => {
+    const pr = cardParts(el); if (!pr) return null;
+    let k = 0;
+    while (k < pr.rows.length - 1 && H(pre.concat([mkCard(el, pr, pr.rows.slice(0, k + 1), false)])) <= avail) k++;
+    if (k < 1 || k >= pr.rows.length) return null;
+    return [mkCard(el, pr, pr.rows.slice(0, k), false), mkCard(el, pr, pr.rows.slice(k), true)];
+  };
+  // largest part of el that fits after `pre`; both parts keep about two lines
+  const split = (pre, el) => {
+    const sc = splitCard(pre, el); if (sc) return sc;
+    if (!canSplit(el)) return null;
+    const t = el.textContent; if (t.length < HEADC + TAILC) return null;
+    let lo = 0, hi = t.length - TAILC;
+    while (lo < hi) { const m = Math.ceil((lo + hi) / 2); if (H(pre.concat([cut(el, m, false)])) <= avail) lo = m; else hi = m - 1; }
+    const k = snap(t, lo); if (k < HEADC) return null;
+    return [cut(el, k, false), cut(el, k, true)];
+  };
+
+  const pages = []; let cur = [];
+  const close = final => {
+    if (!cur.length) return;
+    if (!final) {
+      for (let i = 0; i < cur.length; i++) {
+        if (!isImg(cur[i])) continue;
+        const gap = avail - H(cur); if (gap < 12) break;
+        const h = imgH(cur[i]), max = Math.min(h * 1.75, contentW / (_AR[cur[i].getAttribute('src')] || 1.78));
+        if (max > h + 4) cur[i] = setH(cur[i], Math.min(max, h + gap - 2));
       }
     }
-    // paragraph / 編輯觀察 card / bullet list that does not fit: continue it on the next page
-    let sp = trySplitP(probeBody, capH, cur, b);
-    if (!sp) sp = _splitUl(probeBody, capH, cur, b);
-    if (sp) { cur.push(sp[0]); q[0] = sp[1]; closePage(); continue; }
-    // pull small later blocks up to fill the remaining room
-    let j = 1, filled = 0;
-    while (j < q.length && j < 14 && filled < 5) {
-      const cand = q[j];
-      const small = (/^\s*<(p|ul|ol)[ >]/.test(cand) && cand.length <= 420 && !/<img|<h[23]/.test(cand) && !_isSrc(cand)) || /^\s*<div class="radar-row"/.test(cand);
-      if (small && q.length > j + 1 && _fits(probeBody, capH, cur.concat([cand]))) { cur.push(cand); q.splice(j, 1); filled++; continue; }
-      j++;
+    pages.push(cur.map(e => e.outerHTML)); cur = [];
+  };
+  let guard = 0;
+  while (q.length && guard++ < 5000) {
+    let g = 0; while (g < q.length - 1 && isGlue(q[g])) g++;
+    const glue = q.slice(0, g), c = q[g], rest = q.slice(g + 1);
+    if (H(cur.concat(glue, [c])) <= avail) { cur.push(...glue, c); q = rest; continue; }
+    // source line that does not fit: never let it start a page alone
+    if (!g && isSrc(c) && cur.length) {
+      const over = H(cur.concat([c])) - avail;
+      const ix = cur.findIndex(e => isImg(e) && imgH(e) - over - 1 >= MINI);
+      if (ix >= 0) { cur[ix] = setH(cur[ix], imgH(cur[ix]) - over - 1); cur.push(c); q = rest; continue; }
+      const back = []; while (cur.length && isSrc(cur[cur.length - 1])) back.unshift(cur.pop());
+      const p = cur[cur.length - 1];
+      if (p && canSplit(p)) {
+        const t = p.textContent, k = snap(t, t.length - TAILC - 6);
+        cur.pop();
+        if (k >= HEADC) { cur.push(cut(p, k, false)); q = [cut(p, k, true), ...back, ...q]; close(false); continue; }
+        const moved = [p]; while (cur.length > 1 && isGlue(cur[cur.length - 1])) moved.unshift(cur.pop());
+        if (cur.length && !isGlue(cur[cur.length - 1])) { q = [...moved, ...back, ...q]; close(false); continue; }
+        cur.push(...moved);
+      }
+      cur.push(...back); close(false); cur.push(c); q = rest; continue;
     }
-    closePage();
+    const ii = glue.findIndex(isImg);
+    let done = false;
+    if (ii >= 0) {   // whole block fits once the photo is a little smaller
+      const h = imgH(glue[ii]), nh = h - (H(cur.concat(glue, [c])) - avail) - 1;
+      if (nh >= MINI) { const g2 = glue.slice(); g2[ii] = setH(glue[ii], nh); cur.push(...g2, c); q = rest; continue; }
+    }
+    const variants = [glue];
+    if (ii >= 0) { const g2 = glue.slice(); g2[ii] = setH(glue[ii], MINI); variants.push(g2); }
+    for (const v of variants) {
+      const sp = split(cur.concat(v), c);
+      if (sp) { cur.push(...v, sp[0]); q = [sp[1], ...rest]; close(false); done = true; break; }
+    }
+    if (done) continue;
+    if (ii >= 0) {   // headline and opening lines here, photo on top of the next page
+      const noImg = glue.filter(e => !isImg(e) && !isCap(e)), later = glue.filter(e => isImg(e) || isCap(e));
+      const sp = split(cur.concat(noImg), c);
+      if (sp) { cur.push(...noImg, sp[0]); q = [...later, sp[1], ...rest]; close(false); continue; }
+    }
+    if (cur.length) { close(false); continue; }
+    cur.push(...glue, c); q = rest; close(false);   // single oversized block
   }
-  closePage();
+  close(true);
   probeBody.innerHTML = '';
   return pages;
 }
@@ -346,7 +425,7 @@ async function build(keepCur) {
   for (let ci = 0; ci < DATA.chapters.length; ci++) {
     if (ld) { ld.style.display = 'block'; ld.innerHTML = '排版中… ' + (ci + 1) + ' / ' + DATA.chapters.length + '<div style="font-size:11px;margin-top:6px;color:#666;">日誌版 v1 排版中</div>'; }
     await new Promise(r => setTimeout(r, 0));   // let the browser paint + stay responsive
-    chapterPageSets.push(paginate(probeBody, capH, DATA.chapters[ci].blocks));
+    chapterPageSets.push(await paginate(probeBody, capH, DATA.chapters[ci].blocks));
   }
   // ornaments on sparse chapter-end pages
   chapterPageSets.forEach(pageSet => {
