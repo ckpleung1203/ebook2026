@@ -654,7 +654,7 @@ ready();
   function boot(){ var btn=document.getElementById('audiobtn'); if(!btn){ setTimeout(boot,300); return; }
     btn.addEventListener('click', function(){ setOn(!on); });
     var g=window.goTo;
-    if(typeof g==='function'&&!g.__audioWrapped){ var w=function(p){ g(p); if(on) sync(false); }; w.__audioWrapped=true; window.goTo=w; } }
+    if(typeof g==='function'&&!g.__audioWrapped){ var w=function(p){ g(p); if(on) sync(true); }; w.__audioWrapped=true; window.goTo=w; } }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',boot); else boot();
 })();
 </script><script>
