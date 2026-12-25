@@ -214,7 +214,7 @@ function paginate(probeBody, capH, blocksHtml) {
   // instead of one forced reflow per block).
   const pages = [];
   let i = 0;
-  const n = blocksHtml.length;
+  let n = blocksHtml.length;
   while (i < n) {
     let lo = 1, hi = n - i;            // at least one block per page (avoids infinite loop)
     // gallop upward first: pages hold ~5-15 blocks, so this ends fast
@@ -245,6 +245,20 @@ function paginate(probeBody, capH, blocksHtml) {
     {
       const pg = pages[pages.length - 1];
       while (pg.length > 1 && /^\s*<h[23][ >]/.test(pg[pg.length - 1])) { pg.pop(); i--; }
+    }
+
+    if (i < n) {
+      // gap filler: if the next block is too tall for the leftover space, pull up the next
+      // small text block (<p>/<ul>/radar-row, <=420 chars, never a heading/img/card) that fits.
+      const pgNow = pages[pages.length - 1];
+      let guard = 0, j = i + 1;
+      while (guard < 6 && j < n && j < i + 8) {
+        const cand = blocksHtml[j];
+        if (/^\s*<(p|ul|ol)[ >]/.test(cand) && cand.length <= 420 && !/<img|<h[23]/.test(cand)) {
+          if (fitsAll(probeBody, capH, pgNow.concat([cand]))) { pgNow.push(cand); blocksHtml.splice(j, 1); n--; guard++; continue; }
+        }
+        j++;
+      }
     }
 
     if (i < n) {
