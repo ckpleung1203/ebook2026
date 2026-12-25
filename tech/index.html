@@ -118,6 +118,7 @@ mark.sr-hit { background:#b9994f; color:#1b1a22; border-radius:3px; padding:0 1p
 .pg-body p.cont{margin-bottom:0}
 .pg-body p.tk{background:#fdf6ec;border-left:3px solid #b45309;padding:6px 10px;margin:0 0 6px;font-size:.94em;line-height:1.65}
 .tk b{color:#92400e}
+.pg-body p.tk.cont2{border-left-color:#d9b98c;margin-top:0}
 
 /* --- 目錄：每篇一個整齊區塊（金標＋頁碼 / 日期 / 一句標題），由頂排落 --- */
 .toc{padding:18px 2px 0}
@@ -185,20 +186,27 @@ function fitsAll(probeBody, capH, arr) {
 }
 
 function trySplitP(probeBody, capH, pageBlocks, blockHtml) {
-  const m = /^<p>([^<]*)<\/p>$/.exec(blockHtml);
-  if (!m) return null;
-  const txt = m[1];
-  if (txt.length < 46) return null;
-  const fits = function(k){ probeBody.innerHTML = pageBlocks.join('') + '<p>' + txt.slice(0,k) + '</p>'; return probeBody.scrollHeight <= capH; };
+  // plain <p>text</p>, or <p class="tk"><b>lead：</b>text</p> (編輯觀察 cards), or <li>-less simple text blocks
+  let open = '<p>', close = '</p>', lead = '', txt = '';
+  let m = /^<p>([^<]*)<\/p>$/.exec(blockHtml);
+  if (m) { txt = m[1]; }
+  else {
+    m = /^<p class="tk"><b>([^<]*)<\/b>([^<]*)<\/p>$/.exec(blockHtml);
+    if (!m) return null;
+    open = '<p class="tk">'; lead = '<b>' + m[1] + '</b>'; txt = m[2];
+  }
+  if (txt.length < 30) return null;
+  const mk = function(t, withLead){ return open + (withLead ? lead : '') + t + close; };
+  const fits = function(k){ probeBody.innerHTML = '<div style="display:flow-root">' + pageBlocks.join('') + mk(txt.slice(0,k), true) + '</div>'; return probeBody.firstElementChild.getBoundingClientRect().height <= capH; };
   if (fits(txt.length)) return null;
   let lo = 0, hi = txt.length;
   while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); if (fits(mid)) lo = mid; else hi = mid - 1; }
   const isW = function(c){ return /[A-Za-z0-9._%\/-]/.test(c); };
   const fix = function(k){ while (k > 0 && k < txt.length && isW(txt[k-1]) && isW(txt[k])) k--; return k; };
   let k = fix(lo);
-  if (txt.length - k < 24) k = fix(Math.max(0, txt.length - 24));
-  if (k < 18) return null;
-  return ['<p>' + txt.slice(0,k) + '</p>', '<p>' + txt.slice(k) + '</p>'];
+  if (txt.length - k < 14) k = fix(Math.max(0, txt.length - 14));
+  if (k < 14) return null;
+  return [mk(txt.slice(0,k), true), open.replace('class="tk"','class="tk cont2"') + txt.slice(k) + close];
 }
 
 function fixOrphanHeadings(pages) {
@@ -209,7 +217,7 @@ function fixOrphanHeadings(pages) {
   }
   return pages;
 }
-const MIN_IMG = 110;
+const MIN_IMG = 100;
 function _isH(b){ return /^\s*<h[23][ >]/.test(b); }
 function _isImg(b){ return /^\s*<img /.test(b); }
 function _isCap(b){ return /^\s*<div class="caption"/.test(b); }
