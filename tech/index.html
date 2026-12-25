@@ -217,21 +217,30 @@ function fixOrphanHeadings(pages) {
   }
   return pages;
 }
-const MIN_IMG = 100;
+const MIN_IMG = 90;
 function _isH(b){ return /^\s*<h[23][ >]/.test(b); }
 function _isImg(b){ return /^\s*<img /.test(b); }
 function _isCap(b){ return /^\s*<div class="caption"/.test(b); }
 function _isLead(b){ return /^\s*<div class="lead-title"/.test(b) || /^\s*<div class="dek"/.test(b); }
+function _isSrc(b){ return /^\s*<p class="src"/.test(b); }
 function _stripH(b){ return b.replace(/ style="height:[^"]*"/, ''); }
 function _height(pb, arr){ pb.innerHTML = '<div style="display:flow-root">' + arr.join('') + '</div>'; return pb.firstElementChild.getBoundingClientRect().height; }
 function _fits(pb, capH, arr){ return _height(pb, arr) <= capH; }
+// split a <ul> that has several <li> into [fitting part, rest]
+function _splitUl(pb, capH, cur, b){
+  const m = /^<ul>([\s\S]*)<\/ul>$/.exec(b); if (!m) return null;
+  const items = m[1].match(/<li>[\s\S]*?<\/li>/g); if (!items || items.length < 2) return null;
+  let k = 0; while (k < items.length && _fits(pb, capH, cur.concat(['<ul>' + items.slice(0, k+1).join('') + '</ul>']))) k++;
+  if (k === 0 || k >= items.length) return null;
+  return ['<ul>' + items.slice(0,k).join('') + '</ul>', '<ul>' + items.slice(k).join('') + '</ul>'];
+}
 function paginate(probeBody, capH, blocksHtml) {
   const pages = [];
   const q = blocksHtml.slice();
   let cur = [];
   let guard = 0;
   const closePage = function(){
-    // trailing heading / photo / caption / lead title must travel with the next content
+    // trailing heading / photo / caption / lead title / source-line must travel with their content
     while (cur.length > 1) {
       const last = cur[cur.length - 1];
       if (_isH(last) || _isCap(last) || _isLead(last) || _isImg(last)) { q.unshift(_stripH(cur.pop())); continue; }
@@ -252,18 +261,17 @@ function paginate(probeBody, capH, blocksHtml) {
         if (_fits(probeBody, capH, cur.concat([tag]))) { cur.push(tag); q.shift(); continue; }
       }
     }
-    // paragraph that does not fit: continue it on the next page
-    const sp = trySplitP(probeBody, capH, cur, b);
-    if (sp) { cur.push(sp[0]); q[0] = sp[1]; }
-    else {
-      // pull small later blocks up to fill remaining room
-      let j = 1, filled = 0;
-      while (j < q.length && j < 14 && filled < 5) {
-        const cand = q[j];
-        const small = (/^\s*<(p|ul|ol)[ >]/.test(cand) && cand.length <= 420 && !/<img|<h[23]/.test(cand)) || /^\s*<div class="radar-row"/.test(cand);
-        if (small && q.length > j + 1 && _fits(probeBody, capH, cur.concat([cand]))) { cur.push(cand); q.splice(j, 1); filled++; continue; }
-        j++;
-      }
+    // paragraph / 編輯觀察 card / bullet list that does not fit: continue it on the next page
+    let sp = trySplitP(probeBody, capH, cur, b);
+    if (!sp) sp = _splitUl(probeBody, capH, cur, b);
+    if (sp) { cur.push(sp[0]); q[0] = sp[1]; closePage(); continue; }
+    // pull small later blocks up to fill the remaining room
+    let j = 1, filled = 0;
+    while (j < q.length && j < 14 && filled < 5) {
+      const cand = q[j];
+      const small = (/^\s*<(p|ul|ol)[ >]/.test(cand) && cand.length <= 420 && !/<img|<h[23]/.test(cand) && !_isSrc(cand)) || /^\s*<div class="radar-row"/.test(cand);
+      if (small && q.length > j + 1 && _fits(probeBody, capH, cur.concat([cand]))) { cur.push(cand); q.splice(j, 1); filled++; continue; }
+      j++;
     }
     closePage();
   }
