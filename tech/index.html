@@ -621,32 +621,54 @@ ready();
 })();
 </script>
 <style>
-#audiobar{position:fixed;left:0;right:0;bottom:66px;display:none;align-items:center;gap:8px;padding:8px 12px;background:#102a43;color:#fff;font-size:13px;z-index:80;box-shadow:0 -2px 10px rgba(0,0,0,.3);font-family:"Noto Sans CJK TC",sans-serif}
+#audiobar{position:fixed;left:0;right:0;bottom:66px;display:none;flex-direction:column;gap:6px;padding:8px 12px;background:#102a43;color:#fff;font-size:13px;z-index:80;box-shadow:0 -2px 10px rgba(0,0,0,.3);font-family:"Noto Sans CJK TC",sans-serif}
 #audiobar.on{display:flex}
+#audiobar .r1,#audiobar .r2{display:flex;align-items:center;gap:8px}
 #audiobar .t{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#audiobar button{background:#f59e0b;border:0;color:#102a43;font-weight:700;border-radius:6px;padding:6px 10px;font-size:13px}
+#audiobar .tm{font-variant-numeric:tabular-nums;opacity:.92;font-size:12px;white-space:nowrap}
+#audiobar button{background:#f59e0b;border:0;color:#102a43;font-weight:700;border-radius:6px;padding:6px 8px;font-size:13px;line-height:1;white-space:nowrap}
+#audiobar #audioclose{background:#486581;color:#fff;min-width:34px}
+#audiorange{flex:1;min-width:50px;height:24px;accent-color:#f59e0b;margin:0}
+#audiorange:disabled{opacity:.4}
 #audiobtn.playing{background:#f59e0b;color:#102a43}
 </style>
 <script>
 (function(){
   var A=(typeof DATA!=='undefined'&&DATA.audio)?DATA.audio:{};
   var au=new Audio(); au.preload='none'; window.__au=au;
-  var on=false, curUrl='', bar=null;
+  var on=false, curUrl='', bar=null, range=null, tm=null, dragging=false;
   function chapIdx(){ var n=-1; for(var i=0;i<=state.cur;i++){ var sh=state.sheets[i]; if(sh&&sh.querySelector('.ch-head')) n++; } return n; }
   function labelFor(idx){ var c=(typeof DATA!=='undefined'&&DATA.chapters&&DATA.chapters[idx])||null; return c?((c.lab?c.lab+' ':'')+(c.name||'')):'旁白'; }
+  function fmt(s){ s=Math.max(0,Math.floor(s||0)); var m=Math.floor(s/60), ss=s%60; return m+':'+(ss<10?'0':'')+ss; }
+  function paintTime(){ if(!range||!tm) return;
+    if(!curUrl){ tm.textContent=''; range.value=0; range.disabled=true; return; }
+    var d=isFinite(au.duration)&&au.duration>0?au.duration:0;
+    range.disabled=!d;
+    tm.textContent=fmt(au.currentTime)+' / '+(d?fmt(d):'--:--');
+    if(!dragging&&d){ range.value=Math.round(au.currentTime/d*1000); } }
   function paint(){ if(!bar) return; var t=bar.querySelector('.t'), b=bar.querySelector('#audioplay');
-    if(!curUrl){ t.textContent='本章未有配音'; b.style.display='none'; return; }
-    b.style.display=''; t.textContent=labelFor(chapIdx())+'・女聲廣東話旁白'; b.textContent=au.paused?'▶ 播放':'⏸ 暫停'; }
+    if(!curUrl){ t.textContent='本章未有配音'; b.style.display='none'; paintTime(); return; }
+    b.style.display=''; t.textContent=labelFor(chapIdx())+'・女聲廣東話旁白'; b.textContent=au.paused?'▶ 播放':'⏸ 暫停'; paintTime(); }
+  function seekBy(sec){ if(!curUrl) return; var d=isFinite(au.duration)?au.duration:0;
+    var n=au.currentTime+sec; if(n<0) n=0; if(d&&n>d) n=d; au.currentTime=n; paintTime(); }
   function ensureBar(){ if(bar) return bar;
     bar=document.createElement('div'); bar.id='audiobar';
-    bar.innerHTML='<span class="t"></span><button id="audioplay">▶ 播放</button><button id="audioclose">✕</button>';
+    bar.innerHTML='<div class="r1"><span class="t"></span><span class="tm" id="audiotime"></span></div><div class="r2"><button id="audiBack" title="快退 15 秒">−15s</button><button id="audioplay">▶ 播放</button><button id="audiFwd" title="快進 15 秒">+15s</button><input id="audiorange" type="range" min="0" max="1000" step="1" value="0" aria-label="播放進度"><button id="audioclose" title="關閉">✕</button></div>';
     document.body.appendChild(bar);
-    bar.querySelector('#audioplay').onclick=function(){ if(au.paused){ au.play().catch(function(){}); } else { au.pause(); } };
+    range=bar.querySelector('#audiorange'); tm=bar.querySelector('#audiotime');
+    bar.querySelector('#audioplay').onclick=function(){ if(!curUrl) return; if(au.paused){ au.play().catch(function(){}); } else { au.pause(); } };
+    bar.querySelector('#audiBack').onclick=function(){ seekBy(-15); };
+    bar.querySelector('#audiFwd').onclick=function(){ seekBy(15); };
     bar.querySelector('#audioclose').onclick=function(){ setOn(false); };
+    range.addEventListener('pointerdown', function(){ dragging=true; });
+    range.addEventListener('touchstart', function(){ dragging=true; }, {passive:true});
+    range.addEventListener('input', function(){ var d=au.duration; if(isFinite(d)&&d>0){ au.currentTime=(range.value/1000)*d; tm.textContent=fmt(au.currentTime)+' / '+fmt(d); } });
+    range.addEventListener('change', function(){ dragging=false; paintTime(); });
     ['play','pause','ended','error'].forEach(function(ev){ au.addEventListener(ev,paint); });
+    ['timeupdate','loadedmetadata','durationchange'].forEach(function(ev){ au.addEventListener(ev,paintTime); });
     return bar; }
   function sync(autoplay){ var idx=chapIdx(); var url=A[String(idx)]||'';
-    if(url!==curUrl){ au.pause(); curUrl=url; if(url){ au.src=url; } else { au.removeAttribute('src'); } }
+    if(url!==curUrl){ au.pause(); curUrl=url; dragging=false; if(url){ au.src=url; } else { au.removeAttribute('src'); } }
     paint(); if(on&&autoplay&&url){ au.play().catch(function(){}); } }
   function setOn(v){ on=v; var btn=document.getElementById('audiobtn');
     if(on){ ensureBar(); bar.classList.add('on'); sync(true); } else { if(bar) bar.classList.remove('on'); au.pause(); }
