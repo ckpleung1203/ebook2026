@@ -200,6 +200,15 @@ function trySplitP(probeBody, capH, pageBlocks, blockHtml) {
   if (k < 18) return null;
   return ['<p>' + txt.slice(0,k) + '</p>', '<p>' + txt.slice(k) + '</p>'];
 }
+
+function fixOrphanHeadings(pages) {
+  const isH = function(b){ return typeof b === 'string' && /^\s*<h[23][ >]/.test(b); };
+  for (let pi = 0; pi < pages.length - 1; pi++) {
+    const pg = pages[pi];
+    while (pg.length > 1 && isH(pg[pg.length - 1])) { pages[pi + 1].unshift(pg.pop()); }
+  }
+  return pages;
+}
 function paginate(probeBody, capH, blocksHtml) {
   // Few reflows: binary-search how many blocks fit on each page (O(log n) layouts per page
   // instead of one forced reflow per block).
@@ -238,7 +247,7 @@ function paginate(probeBody, capH, blocksHtml) {
     }
   }
   probeBody.innerHTML = '';
-  return pages;
+  return fixOrphanHeadings(pages);
 }
 
 function maybeAddOrnament(probeBody, capH, lastPageBlocks) {
