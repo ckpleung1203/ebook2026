@@ -678,7 +678,7 @@ ready();
     range.addEventListener('input', function(){ var d=au.duration; if(isFinite(d)&&d>0){ au.currentTime=(range.value/1000)*d; tm.textContent=fmt(au.currentTime)+' / '+fmt(d); } });
     range.addEventListener('change', function(){ dragging=false; paintTime(); });
     ['play','pause','ended','error'].forEach(function(ev){ au.addEventListener(ev,paint); });
-    au.addEventListener('timeupdate', function(){ paintTime(); follow(); });
+    au.addEventListener('timeupdate', paintTime);
     au.addEventListener('durationchange', paintTime);
     au.addEventListener('loadedmetadata', function(){ if(pendingSeek!=null){ var s=pendingSeek; pendingSeek=null; try{ au.currentTime=s; }catch(e){} } paintTime(); });
     return bar; }
