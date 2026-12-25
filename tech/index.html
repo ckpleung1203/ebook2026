@@ -253,22 +253,25 @@ function paginate(probeBody, capH, blocksHtml) {
     const b = q[0];
     if (_fits(probeBody, capH, cur.concat([b]))) { cur.push(q.shift()); continue; }
     if (!cur.length) { cur.push(q.shift()); closePage(); continue; }   // oversized single block
-    // photo that does not fit: shrink it so photo + heading + first lines of the story all fit here
-    if (_isImg(b)) {
-      const used = _height(probeBody, cur);
-      // measure heading + ~3 lines of body that must travel with this photo
-      const rest = [];
-      let t = 1;
-      if (q[t] && _isH(q[t])) { rest.push(q[t]); t++; }
-      if (q[t] && /^<p>/.test(q[t])) { rest.push(q[t].replace(/^<p>([^<]{0,90})[^<]*<\/p>$/, '<p>$1</p>')); }
-      const restH = rest.length ? _height(probeBody, rest) : 0;
-      const left = Math.floor(capH - used - restH - 30);
-      if (left >= MIN_IMG && rest.length) {
-        const tag = _stripH(b).replace('<img ', '<img style="height:' + left + 'px;max-height:' + left + 'px" ');
-        cur.push(tag); q.shift();
-        // now place heading, then let the paragraph split across pages
-        while (q.length && (_isH(q[0]))) { cur.push(q.shift()); }
-        continue;
+    // sticky group: [h2]? [img] [h3] [p-start] -> shrink the photo so the whole group start fits here
+    {
+      let g = 0; const head = [];
+      while (q[g] && (_isH(q[g]) || _isLead(q[g]) || _isCap(q[g])) && !_isImg(q[g]) && g < 3) { head.push(q[g]); g++; }
+      if (q[g] && _isImg(q[g])) {
+        const imgIdx = g; const after = [];
+        let t = g + 1;
+        while (q[t] && (_isH(q[t]) || _isCap(q[t]))) { after.push(q[t]); t++; }
+        if (q[t] && /^<p>/.test(q[t])) after.push(q[t].replace(/^<p>([^<]{0,80})[^<]*<\/p>$/, '<p>$1</p>'));
+        const base = head.concat(after);
+        const used = _height(probeBody, cur.concat(base));
+        const left = Math.floor(capH - used - 30);
+        if (left >= MIN_IMG && after.length) {
+          const tag = _stripH(q[imgIdx]).replace('<img ', '<img style="height:' + Math.min(left, 170) + 'px;max-height:' + Math.min(left, 170) + 'px" ');
+          for (let x = 0; x < imgIdx; x++) cur.push(q.shift());
+          q.shift(); cur.push(tag);
+          while (q.length && (_isH(q[0]) || _isCap(q[0]))) cur.push(q.shift());
+          continue;
+        }
       }
     }
     // paragraph / 編輯觀察 card / bullet list that does not fit: continue it on the next page
