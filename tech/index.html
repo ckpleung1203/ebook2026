@@ -217,7 +217,7 @@ function fixOrphanHeadings(pages) {
   }
   return pages;
 }
-const MIN_IMG = 90;
+const MIN_IMG = 70;
 function _isH(b){ return /^\s*<h[23][ >]/.test(b); }
 function _isImg(b){ return /^\s*<img /.test(b); }
 function _isCap(b){ return /^\s*<div class="caption"/.test(b); }
@@ -253,12 +253,22 @@ function paginate(probeBody, capH, blocksHtml) {
     const b = q[0];
     if (_fits(probeBody, capH, cur.concat([b]))) { cur.push(q.shift()); continue; }
     if (!cur.length) { cur.push(q.shift()); closePage(); continue; }   // oversized single block
-    // photo that does not fit: shrink it into the remaining room
+    // photo that does not fit: shrink it so photo + heading + first lines of the story all fit here
     if (_isImg(b)) {
-      const left = Math.floor(capH - _height(probeBody, cur) - 30);
-      if (left >= MIN_IMG) {
+      const used = _height(probeBody, cur);
+      // measure heading + ~3 lines of body that must travel with this photo
+      const rest = [];
+      let t = 1;
+      if (q[t] && _isH(q[t])) { rest.push(q[t]); t++; }
+      if (q[t] && /^<p>/.test(q[t])) { rest.push(q[t].replace(/^<p>([^<]{0,90})[^<]*<\/p>$/, '<p>$1</p>')); }
+      const restH = rest.length ? _height(probeBody, rest) : 0;
+      const left = Math.floor(capH - used - restH - 30);
+      if (left >= MIN_IMG && rest.length) {
         const tag = _stripH(b).replace('<img ', '<img style="height:' + left + 'px;max-height:' + left + 'px" ');
-        if (_fits(probeBody, capH, cur.concat([tag]))) { cur.push(tag); q.shift(); continue; }
+        cur.push(tag); q.shift();
+        // now place heading, then let the paragraph split across pages
+        while (q.length && (_isH(q[0]))) { cur.push(q.shift()); }
+        continue;
       }
     }
     // paragraph / 編輯觀察 card / bullet list that does not fit: continue it on the next page
