@@ -252,7 +252,7 @@ function paginate(probeBody, capH, blocksHtml) {
         const last = pg[pg.length - 1];
         if (/^\s*<h[23][ >]/.test(last)) { blocksHtml[--i] = pg.pop().replace(/ style="height:[^"]*"/, ''); moved = true; continue; }
         if (/^\s*<div class="caption"/.test(last)) { blocksHtml[--i] = pg.pop().replace(/ style="height:[^"]*"/, ''); moved = true; continue; }
-        if (/^\s*<img /.test(last) && i < n && /^\s*<h[23][ >]/.test(blocksHtml[i])) { blocksHtml[--i] = pg.pop().replace(/ style="height:[^"]*"/, ''); moved = true; continue; }
+        if (/^\s*<img /.test(last) && i < n && (/^\s*<h[23][ >]/.test(blocksHtml[i]) || /^\s*<div class="caption"/.test(blocksHtml[i]))) { blocksHtml[--i] = pg.pop().replace(/ style="height:[^"]*"/, ''); moved = true; continue; }
       }
     }
 
