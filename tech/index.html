@@ -209,58 +209,57 @@ function fixOrphanHeadings(pages) {
   }
   return pages;
 }
+const MIN_IMG = 110;
+function _isH(b){ return /^\s*<h[23][ >]/.test(b); }
+function _isImg(b){ return /^\s*<img /.test(b); }
+function _isCap(b){ return /^\s*<div class="caption"/.test(b); }
+function _isLead(b){ return /^\s*<div class="lead-title"/.test(b) || /^\s*<div class="dek"/.test(b); }
+function _stripH(b){ return b.replace(/ style="height:[^"]*"/, ''); }
+function _height(pb, arr){ pb.innerHTML = '<div style="display:flow-root">' + arr.join('') + '</div>'; return pb.firstElementChild.getBoundingClientRect().height; }
+function _fits(pb, capH, arr){ return _height(pb, arr) <= capH; }
 function paginate(probeBody, capH, blocksHtml) {
-  // Few reflows: binary-search how many blocks fit on each page (O(log n) layouts per page
-  // instead of one forced reflow per block).
   const pages = [];
-  let i = 0;
-  let n = blocksHtml.length;
-  while (i < n) {
-    let lo = 1, hi = n - i;            // at least one block per page (avoids infinite loop)
-    // gallop upward first: pages hold ~5-15 blocks, so this ends fast
-    let step = 4;
-    while (lo < hi) {
-      const probe = Math.min(hi, lo + step);
-      if (fitsAll(probeBody, capH, blocksHtml.slice(i, i + probe))) { lo = probe; step *= 2; if (probe === hi) break; }
-      else { hi = probe - 1; break; }
+  const q = blocksHtml.slice();
+  let cur = [];
+  let guard = 0;
+  const closePage = function(){
+    // trailing heading / photo / caption / lead title must travel with the next content
+    while (cur.length > 1) {
+      const last = cur[cur.length - 1];
+      if (_isH(last) || _isCap(last) || _isLead(last) || _isImg(last)) { q.unshift(_stripH(cur.pop())); continue; }
+      break;
     }
-    // binary search between lo (fits) and hi (may not fit)
-    while (lo < hi) {
-      const mid = Math.ceil((lo + hi) / 2);
-      if (fitsAll(probeBody, capH, blocksHtml.slice(i, i + mid))) lo = mid; else hi = mid - 1;
-    }
-    pages.push(blocksHtml.slice(i, i + lo));
-    i += lo;
-    if (i < n && /^<img /.test(blocksHtml[i])) {
-      probeBody.innerHTML = '<div style="display:flow-root">' + pages[pages.length - 1].join('') + '</div>';
-      const left = capH - probeBody.firstElementChild.getBoundingClientRect().height - 26;
-      if (left >= 120) {
-        const tag = blocksHtml[i].replace('<img ', '<img style="height:' + Math.floor(left) + 'px;max-height:' + Math.floor(left) + 'px" ');
-        pages[pages.length - 1].push(tag);
-        i++;
+    if (cur.length) pages.push(cur);
+    cur = [];
+  };
+  while (q.length && guard++ < 30000) {
+    const b = q[0];
+    if (_fits(probeBody, capH, cur.concat([b]))) { cur.push(q.shift()); continue; }
+    if (!cur.length) { cur.push(q.shift()); closePage(); continue; }   // oversized single block
+    // photo that does not fit: shrink it into the remaining room
+    if (_isImg(b)) {
+      const left = Math.floor(capH - _height(probeBody, cur) - 30);
+      if (left >= MIN_IMG) {
+        const tag = _stripH(b).replace('<img ', '<img style="height:' + left + 'px;max-height:' + left + 'px" ');
+        if (_fits(probeBody, capH, cur.concat([tag]))) { cur.push(tag); q.shift(); continue; }
       }
     }
-
-
-    {
-      // keep popping until the page end is stable: no trailing heading, and no photo/caption
-      // stranded away from the story title that follows it on the next page
-      const pg = pages[pages.length - 1];
-      let moved = true;
-      while (moved && pg.length > 1) {
-        moved = false;
-        const last = pg[pg.length - 1];
-        if (/^\s*<h[23][ >]/.test(last)) { blocksHtml[--i] = pg.pop().replace(/ style="height:[^"]*"/, ''); moved = true; continue; }
-        if (/^\s*<div class="caption"/.test(last)) { blocksHtml[--i] = pg.pop().replace(/ style="height:[^"]*"/, ''); moved = true; continue; }
-        if (/^\s*<img /.test(last) && i < n && (/^\s*<h[23][ >]/.test(blocksHtml[i]) || /^\s*<div class="caption"/.test(blocksHtml[i]))) { blocksHtml[--i] = pg.pop().replace(/ style="height:[^"]*"/, ''); moved = true; continue; }
+    // paragraph that does not fit: continue it on the next page
+    const sp = trySplitP(probeBody, capH, cur, b);
+    if (sp) { cur.push(sp[0]); q[0] = sp[1]; }
+    else {
+      // pull small later blocks up to fill remaining room
+      let j = 1, filled = 0;
+      while (j < q.length && j < 14 && filled < 5) {
+        const cand = q[j];
+        const small = (/^\s*<(p|ul|ol)[ >]/.test(cand) && cand.length <= 420 && !/<img|<h[23]/.test(cand)) || /^\s*<div class="radar-row"/.test(cand);
+        if (small && q.length > j + 1 && _fits(probeBody, capH, cur.concat([cand]))) { cur.push(cand); q.splice(j, 1); filled++; continue; }
+        j++;
       }
     }
-
-    if (i < n) {
-      const sp = trySplitP(probeBody, capH, pages[pages.length - 1], blocksHtml[i]);
-      if (sp) { pages[pages.length - 1].push(sp[0]); blocksHtml[i] = sp[1]; }
-    }
+    closePage();
   }
+  closePage();
   probeBody.innerHTML = '';
   return pages;
 }
