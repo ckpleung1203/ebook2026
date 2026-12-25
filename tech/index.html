@@ -245,6 +245,9 @@ function paginate(probeBody, capH, blocksHtml) {
     {
       const pg = pages[pages.length - 1];
       while (pg.length > 1 && /^\s*<h[23][ >]/.test(pg[pg.length - 1])) { pg.pop(); i--; }
+      // photo-gap rule: never end a page on a photo (or its caption) whose story is still to come on the next page
+      while (pg.length > 1 && /^\s*<img /.test(pg[pg.length - 1]) && i < n && /^\s*<h[23][ >]/.test(blocksHtml[i])) { pg.pop(); i--; }
+      while (pg.length > 1 && /^\s*<div class="caption"/.test(pg[pg.length - 1]) && i < n) { pg.pop(); i--; }
     }
 
     if (i < n) {
