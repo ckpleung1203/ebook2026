@@ -630,7 +630,7 @@ ready();
 <script>
 (function(){
   var A=(typeof DATA!=='undefined'&&DATA.audio)?DATA.audio:{};
-  var au=new Audio(); au.preload='none';
+  var au=new Audio(); au.preload='none'; window.__au=au;
   var on=false, curUrl='', bar=null;
   function chapIdx(){ var n=-1; for(var i=0;i<=state.cur;i++){ var sh=state.sheets[i]; if(sh&&sh.querySelector('.ch-head')) n++; } return n; }
   function labelFor(idx){ var c=(typeof DATA!=='undefined'&&DATA.chapters&&DATA.chapters[idx])||null; return c?((c.lab?c.lab+' ':'')+(c.name||'')):'旁白'; }
