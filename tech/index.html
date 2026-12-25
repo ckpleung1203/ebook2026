@@ -248,20 +248,6 @@ function paginate(probeBody, capH, blocksHtml) {
     }
 
     if (i < n) {
-      // gap filler: if the next block is too tall for the leftover space, pull up the next
-      // small text block (<p>/<ul>/radar-row, <=420 chars, never a heading/img/card) that fits.
-      const pgNow = pages[pages.length - 1];
-      let guard = 0, j = i + 1;
-      while (guard < 6 && j < n && j < i + 8) {
-        const cand = blocksHtml[j];
-        if (/^\s*<(p|ul|ol)[ >]/.test(cand) && cand.length <= 420 && !/<img|<h[23]/.test(cand)) {
-          if (fitsAll(probeBody, capH, pgNow.concat([cand]))) { pgNow.push(cand); blocksHtml.splice(j, 1); n--; guard++; continue; }
-        }
-        j++;
-      }
-    }
-
-    if (i < n) {
       const sp = trySplitP(probeBody, capH, pages[pages.length - 1], blocksHtml[i]);
       if (sp) { pages[pages.length - 1].push(sp[0]); blocksHtml[i] = sp[1]; }
     }
