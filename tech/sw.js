@@ -1,5 +1,5 @@
 /* 戰略科技日誌 2026 — offline cache for the diary reader app. */
-const CACHE = 'tech-diary-v3-85044';
+const CACHE = 'tech-diary-v3-85474';
 const CORE = [
   './', './index.html', './cover.jpg', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon-180.png'
