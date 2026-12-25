@@ -241,13 +241,19 @@ function paginate(probeBody, capH, blocksHtml) {
       }
     }
 
+
+    {
+      const pg = pages[pages.length - 1];
+      while (pg.length > 1 && /^\s*<h[23][ >]/.test(pg[pg.length - 1])) { pg.pop(); i--; }
+    }
+
     if (i < n) {
       const sp = trySplitP(probeBody, capH, pages[pages.length - 1], blocksHtml[i]);
       if (sp) { pages[pages.length - 1].push(sp[0]); blocksHtml[i] = sp[1]; }
     }
   }
   probeBody.innerHTML = '';
-  return fixOrphanHeadings(pages);
+  return pages;
 }
 
 function maybeAddOrnament(probeBody, capH, lastPageBlocks) {
